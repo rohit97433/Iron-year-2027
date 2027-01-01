@@ -1,0 +1,17 @@
+{
+  "name": "IRON YEAR 2027",
+  "short_name": "Iron 2027",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#07080B",
+  "theme_color": "#07080B",
+  "description": "Private, AES-256 encrypted 365-day discipline cockpit.",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
