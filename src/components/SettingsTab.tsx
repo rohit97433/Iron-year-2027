@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Settings, Download, Upload, Bell, CalendarPlus, Shield, Plus, Trash2, Lock } from 'lucide-react';
+import { Settings, Download, Upload, Bell, CalendarPlus, Shield, Plus, Trash2, Lock, Cloud, RefreshCw, ArrowUpFromLine, ArrowDownToLine } from 'lucide-react';
 import { buildBackupFile, parseBackupFile } from '../lib/crypto';
 import { exportAllPhotosRaw, importAllPhotosRaw, overwriteVaultWithSalt, reencryptAllWithNewPassphrase } from '../lib/storage';
 import { downloadRemindersICS } from '../lib/ics';
+import { downloadVaultFromDrive, findVaultFileOnDrive, getDriveAccessToken, uploadVaultToDrive } from '../lib/googleDrive';
 import { VaultData } from '../types';
 
 interface SettingsTabProps {
@@ -31,6 +32,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [importText, setImportText] = useState('');
   const [newPass, setNewPass] = useState('');
   const [quoteText, setQuoteText] = useState('');
+  const [driveClientId, setDriveClientId] = useState(vault.settings.googleDriveClientId || '');
+  const [drivePass, setDrivePass] = useState('');
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [driveIncludePhotos, setDriveIncludePhotos] = useState(vault.settings.driveIncludePhotos ?? true);
 
   const handleExport = async () => {
     if (exportPass.length < 4) return notify('Enter a passphrase (4+ chars) to encrypt the backup.');
@@ -75,6 +80,76 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
     notify(res === 'granted' ? 'Desktop pop-up notifications enabled!' : 'Permission denied in browser settings.');
   };
 
+  const handleDrivePush = async () => {
+    const cid = driveClientId.trim();
+    if (!cid) return notify('Paste your Google OAuth Client ID first.');
+    if (drivePass.length < 4) return notify('Enter your vault passphrase to encrypt before uploading.');
+    setDriveBusy(true);
+    try {
+      const token = await getDriveAccessToken(cid);
+      const remote = await findVaultFileOnDrive(token, vault.settings.googleDriveFileId);
+      if (remote && vault.settings.lastDriveSyncAt && remote.modifiedTime > vault.settings.lastDriveSyncAt) {
+        const proceed = window.confirm(
+          `Google Drive has a newer backup (${new Date(remote.modifiedTime).toLocaleString()}). Overwrite it with this device?`
+        );
+        if (!proceed) {
+          setDriveBusy(false);
+          return;
+        }
+      }
+      const photos = driveIncludePhotos ? await exportAllPhotosRaw() : undefined;
+      const nextVault: VaultData = {
+        ...vault,
+        lastModifiedAt: new Date().toISOString(),
+        settings: { ...vault.settings, googleDriveClientId: cid, driveIncludePhotos },
+      };
+      const fileObj = await buildBackupFile(drivePass, nextVault, photos);
+      const saved = await uploadVaultToDrive(token, JSON.stringify(fileObj), remote?.id);
+      onUpdateSettings({
+        googleDriveClientId: cid,
+        googleDriveFileId: saved.id,
+        lastDriveSyncAt: saved.modifiedTime,
+        driveIncludePhotos,
+      });
+      setDrivePass('');
+      notify(`Encrypted vault pushed to Google Drive! (${new Date(saved.modifiedTime).toLocaleTimeString()})`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Google Drive push failed.');
+    } finally {
+      setDriveBusy(false);
+    }
+  };
+
+  const handleDrivePull = async () => {
+    const cid = driveClientId.trim();
+    if (!cid) return notify('Paste your Google OAuth Client ID first.');
+    if (drivePass.length < 4) return notify('Enter your vault passphrase to decrypt the Drive backup.');
+    setDriveBusy(true);
+    try {
+      const token = await getDriveAccessToken(cid);
+      const remote = await findVaultFileOnDrive(token, vault.settings.googleDriveFileId);
+      if (!remote) return notify('No iron-year-2027.vault file found in Google Drive yet.');
+      const raw = await downloadVaultFromDrive(token, remote.id);
+      const { salt, key, vault: restored, photos } = await parseBackupFile(raw, drivePass);
+      const restoredData = restored as unknown as VaultData;
+      restoredData.settings = {
+        ...restoredData.settings,
+        googleDriveClientId: cid,
+        googleDriveFileId: remote.id,
+        lastDriveSyncAt: remote.modifiedTime,
+      };
+      await overwriteVaultWithSalt(salt, key, restoredData);
+      if (Object.keys(photos).length > 0) await importAllPhotosRaw(photos);
+      onRestored(key, restoredData);
+      setDrivePass('');
+      notify(`Synced latest vault from Google Drive (${new Date(remote.modifiedTime).toLocaleString()})!`);
+    } catch (err) {
+      notify(err instanceof Error ? err.message : 'Google Drive pull failed — check passphrase.');
+    } finally {
+      setDriveBusy(false);
+    }
+  };
+
   const addCustomQuote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!quoteText.trim()) return;
@@ -100,6 +175,91 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         >
           <Lock className="w-4 h-4" /> Lock Vault Now
         </button>
+      </div>
+
+      {/* Google Drive End-to-End Encrypted Sync */}
+      <div className="glass-card rounded-3xl p-5 border border-cyan-500/25 space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Cloud className="w-5 h-5 text-cyan-400" />
+            <div>
+              <h3 className="text-sm font-black text-white">Google Drive Encrypted Sync (drive.file)</h3>
+              <p className="text-[11px] text-zinc-400">
+                App only touches its own single <code className="text-cyan-300">iron-year-2027.vault</code> ciphertext file. Zero other Drive access.
+              </p>
+            </div>
+          </div>
+          {vault.settings.lastDriveSyncAt && (
+            <span className="px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-[10px] font-mono font-bold text-cyan-200">
+              Last synced: {new Date(vault.settings.lastDriveSyncAt).toLocaleString()}
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Google OAuth Client ID (public-safe)</label>
+            <div className="flex gap-2">
+              <input
+                value={driveClientId}
+                onChange={(e) => setDriveClientId(e.target.value)}
+                placeholder="123456789-abc.apps.googleusercontent.com"
+                className="flex-1 rounded-xl bg-obsidian-950 border border-white/10 px-3 py-2 text-xs text-white font-mono"
+              />
+              <button
+                onClick={() => {
+                  onUpdateSettings({ googleDriveClientId: driveClientId.trim(), driveIncludePhotos });
+                  notify('Drive Client ID saved inside encrypted vault.');
+                }}
+                className="px-3 py-2 rounded-xl bg-white/10 text-white font-bold text-xs hover:bg-white/20"
+              >
+                Save ID
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold uppercase text-zinc-400 mb-1">Vault Passphrase (for encrypting/decrypting)</label>
+            <input
+              type="password"
+              value={drivePass}
+              onChange={(e) => setDrivePass(e.target.value)}
+              placeholder="Enter passphrase to Push or Pull..."
+              className="w-full rounded-xl bg-obsidian-950 border border-white/10 px-3 py-2 text-xs text-white"
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <label className="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={driveIncludePhotos}
+              onChange={(e) => {
+                setDriveIncludePhotos(e.target.checked);
+                onUpdateSettings({ driveIncludePhotos: e.target.checked });
+              }}
+              className="accent-cyan-400"
+            />
+            Include encrypted progress photos in Drive sync
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <button
+              disabled={driveBusy}
+              onClick={handleDrivePush}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-obsidian-950 font-black text-xs disabled:opacity-50"
+            >
+              {driveBusy ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <ArrowUpFromLine className="w-3.5 h-3.5" />}
+              Push to Drive
+            </button>
+            <button
+              disabled={driveBusy}
+              onClick={handleDrivePull}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/30 font-bold text-xs disabled:opacity-50"
+            >
+              <ArrowDownToLine className="w-3.5 h-3.5" /> Pull Latest from Drive
+            </button>
+          </div>
+        </div>
       </div>
 
       {/* Encrypted Backup & Restore */}

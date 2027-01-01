@@ -360,6 +360,7 @@ export function createInitialVault(): VaultData {
       privacyBlurPhotos: true,
       currencySymbol: '₹',
       japanTarget: 150000,
+      driveIncludePhotos: true,
     },
   };
 }

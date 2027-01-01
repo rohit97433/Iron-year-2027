@@ -89,10 +89,15 @@ export interface AppSettings {
   privacyBlurPhotos: boolean;
   currencySymbol: string; // "₹"
   japanTarget: number; // Default 150000
+  googleDriveClientId?: string;
+  googleDriveFileId?: string;
+  lastDriveSyncAt?: string;
+  driveIncludePhotos?: boolean;
 }
 
 export interface VaultData {
   version: number;
+  lastModifiedAt?: string;
   logs: Record<string, DayLog>;
   // Universal lock/unlock: maps habitId -> { unlocked: boolean, unlockedAt?: string, history?: Array<{from:string,to?:string}> }
   habitStates: Record<string, { unlocked: boolean; lockedSince?: string; unlockedSince?: string }>;

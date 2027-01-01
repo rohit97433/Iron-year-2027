@@ -4,6 +4,7 @@ import { createInitialVault } from './data/habits';
 import { getUncheckedEveningItems } from './data/coachEngine';
 import { getDayScoreSummary, getTodayISO } from './lib/scoring';
 import { hasExistingVault, initVault, saveVault, unlockVault } from './lib/storage';
+import { clearDriveToken } from './lib/googleDrive';
 import { BodyPhotoMeta, BodyWeightEntry, DayLog, HabitDef, JapanDeposit, LiftPR, TimeSlot, VaultData } from './types';
 import { LockScreen } from './components/LockScreen';
 import { TodayTab } from './components/TodayTab';
@@ -201,15 +202,26 @@ export function App() {
           })}
         </nav>
 
-        <button
-          onClick={() => {
-            setCryptoKey(null);
-            setVault(null);
-          }}
-          className="mt-4 w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/15 text-zinc-400 hover:text-rose-300 text-xs font-bold border border-white/10 transition"
-        >
-          <Lock className="w-3.5 h-3.5" /> Lock Vault
-        </button>
+        <div className="mt-4 space-y-1.5">
+          {vault.settings.googleDriveClientId && (
+            <button
+              onClick={() => setTab('settings')}
+              className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 text-[11px] font-bold border border-cyan-500/30 transition"
+            >
+              Sync with Drive
+            </button>
+          )}
+          <button
+            onClick={() => {
+              clearDriveToken();
+              setCryptoKey(null);
+              setVault(null);
+            }}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-white/5 hover:bg-rose-500/15 text-zinc-400 hover:text-rose-300 text-xs font-bold border border-white/10 transition"
+          >
+            <Lock className="w-3.5 h-3.5" /> Lock Vault
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
@@ -346,6 +358,7 @@ export function App() {
               setVault((v) => (v ? { ...v, settings: { ...v.settings, ...patch } } : v))
             }
             onLockNow={() => {
+              clearDriveToken();
               setCryptoKey(null);
               setVault(null);
             }}
