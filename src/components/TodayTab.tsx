@@ -12,6 +12,7 @@ import {
   Sparkles,
   Building2,
   Home,
+  Palmtree,
   Bookmark,
   ArrowUpDown,
   Lock,
@@ -96,12 +97,13 @@ export const TodayTab: React.FC<TodayTabProps> = ({
     onUpdateLog(todayISO, (prev) => ({ ...prev, shower: state }));
   };
 
+  const waterGoal = log?.mvd ? 8 : 12;
   const setWater = (glasses: number) => {
     const clamped = Math.max(0, Math.min(12, glasses));
     onUpdateLog(todayISO, (prev) => ({
       ...prev,
       waterGlasses: clamped,
-      completed: { ...prev.completed, hydration: clamped >= 12 },
+      completed: { ...prev.completed, hydration: clamped >= (prev.mvd ? 8 : 12) },
     }));
   };
 
@@ -179,17 +181,30 @@ export const TodayTab: React.FC<TodayTabProps> = ({
 
           {/* Controls row */}
           <div className="flex flex-wrap items-center gap-2 mt-5 relative z-10">
-            <button
-              onClick={() => onUpdateLog(todayISO, (prev) => ({ ...prev, mode: mode === 'office' ? 'wfh' : 'office' }))}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                mode === 'office'
-                  ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-300'
-                  : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-              }`}
-            >
-              {mode === 'office' ? <Building2 className="w-3.5 h-3.5" /> : <Home className="w-3.5 h-3.5" />}
-              {mode === 'office' ? 'Office Mode (Tue–Thu)' : 'WFH Flexible Mode'}
-            </button>
+            <div className="inline-flex items-center rounded-xl bg-obsidian-900 border border-white/10 p-0.5">
+              {(
+                [
+                  { id: 'office', label: 'Office', icon: Building2, activeCls: 'bg-indigo-500/25 text-indigo-200 border border-indigo-500/40' },
+                  { id: 'wfh', label: 'WFH', icon: Home, activeCls: 'bg-emerald-500/20 text-emerald-200 border border-emerald-500/40' },
+                  { id: 'holiday', label: 'Holiday / Leave', icon: Palmtree, activeCls: 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40' },
+                ] as const
+              ).map((m) => {
+                const MIcon = m.icon;
+                const active = mode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => onUpdateLog(todayISO, (prev) => ({ ...prev, mode: m.id }))}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition ${
+                      active ? m.activeCls : 'text-zinc-400 hover:text-zinc-200 border border-transparent'
+                    }`}
+                  >
+                    <MIcon className="w-3.5 h-3.5" />
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
 
             <button
               onClick={() => onUpdateLog(todayISO, (prev) => ({ ...prev, mvd: !prev.mvd }))}
@@ -267,6 +282,15 @@ export const TodayTab: React.FC<TodayTabProps> = ({
         </div>
       </div>
 
+      {mode === 'holiday' && (
+        <div className="flex items-center gap-2.5 rounded-2xl bg-cyan-500/10 border border-cyan-500/30 px-4 py-3 text-xs text-cyan-200">
+          <Palmtree className="w-4 h-4 text-cyan-300 shrink-0" />
+          <span>
+            <strong>Holiday / Leave Day active:</strong> Office Deep Work (15 pts) is hidden and removed from today&apos;s max score — zero streak penalty, zero scold.
+          </span>
+        </div>
+      )}
+
       {/* Firm Coach Booster / Scold Banner */}
       <div
         className={`rounded-2xl p-4 sm:p-5 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
@@ -325,7 +349,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
                     h.kind === 'screenTime'
                       ? log?.screenTimeMin !== undefined && log.screenTimeMin <= 120
                       : h.kind === 'hydration'
-                      ? (log?.waterGlasses ?? 0) >= 12 || Boolean(log?.completed[h.id])
+                      ? (log?.waterGlasses ?? 0) >= waterGoal || Boolean(log?.completed[h.id])
                       : h.kind === 'reflection'
                       ? Boolean(log?.reflection && (log.reflection.win.trim() || log.reflection.leak.trim()))
                       : h.kind === 'shower'
@@ -359,8 +383,13 @@ export const TodayTab: React.FC<TodayTabProps> = ({
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span className={`text-sm font-bold ${done ? 'text-emerald-200' : 'text-white'}`}>{label}</span>
-                              {!h.isCore && (
-                                <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-[9px] font-bold uppercase text-amber-300">
+                              {(h.id === 'gym' || h.id === 'martial_arts') && (
+                                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/35 text-[9px] font-bold uppercase text-amber-300">
+                                  Pillar
+                                </span>
+                              )}
+                              {h.kind === 'shower' && (
+                                <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-[9px] font-bold uppercase text-cyan-300">
                                   Bonus
                                 </span>
                               )}
@@ -499,7 +528,7 @@ export const TodayTab: React.FC<TodayTabProps> = ({
                       {h.kind === 'hydration' && (
                         <div className="mt-2.5 pt-2.5 border-t border-white/5 flex items-center justify-between gap-2">
                           <span className="flex items-center gap-1 text-[11px] font-bold text-cyan-300 tabular-nums">
-                            <Droplets className="w-3.5 h-3.5" /> {((log?.waterGlasses ?? 0) * 0.25).toFixed(2)}L / 3.00L
+                            <Droplets className="w-3.5 h-3.5" /> {((log?.waterGlasses ?? 0) * 0.25).toFixed(2)}L / {(waterGoal * 0.25).toFixed(2)}L{log?.mvd ? ' (MVD)' : ''}
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button

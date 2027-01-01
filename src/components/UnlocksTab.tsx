@@ -237,7 +237,7 @@ export const UnlocksTab: React.FC<UnlocksTabProps> = ({
                 <div className="min-w-0">
                   <div className="text-xs font-bold text-white truncate">{getHabitLabel(h, vault)}</div>
                   <div className="text-[10px] text-zinc-400">
-                    {h.tentativeUnlock ? `Tentative: ${h.tentativeUnlock}` : h.isCore ? 'Core daily' : 'Bonus'} · {h.points}p
+                    {h.tentativeUnlock ? `Tentative: ${h.tentativeUnlock} · ` : ''}{h.isCore ? (h.usesWeeklySchedule ? 'Core pillar (5–6d/wk)' : h.tier === 'pillar' ? 'Core pillar' : 'Main') : 'Bonus'} · {h.points}p
                   </div>
                 </div>
                 <button

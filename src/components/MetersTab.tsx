@@ -45,11 +45,11 @@ export const MetersTab: React.FC<MetersTabProps> = ({ todayISO, vault, onSelectD
 
   // All 365 days of 2027 for heatmap
   const allDays = useMemo(() => {
-    const arr: { iso: string; pct: number; earned: number; max: number; isFuture: boolean }[] = [];
+    const arr: { iso: string; pct: number; earned: number; max: number; isFuture: boolean; mvd: boolean }[] = [];
     let cur = YEAR_START;
     while (cur <= YEAR_END) {
       const s = getDayScoreSummary(cur, vault);
-      arr.push({ iso: cur, pct: s.pct, earned: s.earned, max: s.maxPossible, isFuture: cur > todayISO });
+      arr.push({ iso: cur, pct: s.pct, earned: s.earned, max: s.maxPossible, isFuture: cur > todayISO, mvd: s.mvd });
       cur = addDaysISO(cur, 1);
     }
     return arr;
@@ -202,9 +202,13 @@ export const MetersTab: React.FC<MetersTabProps> = ({ todayISO, vault, onSelectD
               <button
                 key={d.iso}
                 onClick={() => onSelectDay(d.iso)}
-                title={`${d.iso}: ${d.earned}/${d.max} pts (${d.pct}%)`}
+                title={`${d.iso}: ${d.earned}/${d.max} pts (${d.pct}%)${d.mvd ? ' · MVD' : ''}`}
                 className={`aspect-square rounded-[3px] min-w-[10px] transition-transform hover:scale-125 hover:z-10 ${bg} ${
-                  d.iso === todayISO ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-obsidian-900' : ''
+                  d.iso === todayISO
+                    ? 'ring-2 ring-amber-400 ring-offset-1 ring-offset-obsidian-900'
+                    : d.mvd
+                    ? 'ring-1 ring-cyan-300/80'
+                    : ''
                 }`}
               />
             );

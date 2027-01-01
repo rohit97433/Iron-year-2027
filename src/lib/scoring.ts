@@ -96,6 +96,8 @@ export function isHabitUnlocked(habit: HabitDef, iso: string, vault: VaultData):
 
 export function isHabitActiveOnDate(habit: HabitDef, iso: string, vault: VaultData): boolean {
   if (!isHabitUnlocked(habit, iso, vault)) return false;
+  const mode = getEffectiveDayMode(iso, vault.logs[iso]);
+  if (habit.id === 'deep_work' && mode === 'holiday') return false;
   if (habit.usesWeeklySchedule) return isGymScheduledOnDate(iso, vault);
   return true;
 }
@@ -115,7 +117,8 @@ export function getHabitPointsForDay(habit: HabitDef, log?: DayLog): number {
   }
   if (habit.kind === 'hydration') {
     const g = log.waterGlasses ?? 0;
-    return g >= 12 || log.completed[habit.id] ? habit.points : 0;
+    const goal = log.mvd ? 8 : 12;
+    return g >= goal || log.completed[habit.id] ? habit.points : 0;
   }
   if (habit.kind === 'reflection') {
     return log.reflection && (log.reflection.win.trim() || log.reflection.leak.trim()) ? habit.points : 0;
@@ -150,7 +153,7 @@ export function getDayScoreSummary(iso: string, vault: VaultData) {
           : h.kind === 'reflection'
           ? Boolean(log?.reflection && (log.reflection.win.trim() || log.reflection.leak.trim()))
           : h.kind === 'hydration'
-          ? (log?.waterGlasses ?? 0) >= 12 || Boolean(log?.completed[h.id])
+          ? (log?.waterGlasses ?? 0) >= (log?.mvd ? 8 : 12) || Boolean(log?.completed[h.id])
           : Boolean(log?.completed[h.id]);
       if (isDone) coreDoneCount += 1;
     } else {
@@ -178,6 +181,7 @@ export function getDayScoreSummary(iso: string, vault: VaultData) {
     coreTotalCount,
     pct,
     lockedIn: Boolean(log?.lockedIn),
+    mvd: Boolean(log?.mvd),
   };
 }
 

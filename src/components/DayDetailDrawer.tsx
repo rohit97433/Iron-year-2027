@@ -33,6 +33,7 @@ export const DayDetailDrawer: React.FC<DayDetailDrawerProps> = ({ dateISO, vault
             <h3 className="text-xl font-black text-white">{dateISO}</h3>
             <p className="text-xs text-zinc-400 mt-0.5 tabular-nums">
               {summary.earned} / {summary.maxPossible} pts · {summary.pct}% completion
+              {summary.mvd ? ' · MVD' : ''}
               {summary.lockedIn ? ' · Reviewed' : ' · Auto-saved'}
             </p>
           </div>
@@ -143,7 +144,7 @@ export const DayDetailDrawer: React.FC<DayDetailDrawerProps> = ({ dateISO, vault
                       <div className="text-[10px] text-zinc-400 capitalize">{log?.shower || 'none'}</div>
                     )}
                     {h.kind === 'hydration' && (
-                      <div className="text-[10px] text-zinc-400">{log?.waterGlasses ?? 0} / 12 glasses</div>
+                      <div className="text-[10px] text-zinc-400">{log?.waterGlasses ?? 0} / {log?.mvd ? 8 : 12} glasses{log?.mvd ? ' (MVD)' : ''}</div>
                     )}
                   </div>
                 </div>

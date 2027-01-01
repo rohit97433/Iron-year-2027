@@ -1,7 +1,7 @@
 export type TimeSlot = 'morning' | 'midday' | 'evening';
 export type HabitKind = 'boolean' | 'timer' | 'screenTime' | 'shower' | 'hydration' | 'reflection';
 export type ShowerState = 'cold' | 'warm' | 'none';
-export type DayMode = 'office' | 'wfh';
+export type DayMode = 'office' | 'wfh' | 'holiday';
 export type HabitTier = 'pillar' | 'growth' | 'craft' | 'bonus';
 export type SeasonId = 's1' | 's2' | 'year';
 
